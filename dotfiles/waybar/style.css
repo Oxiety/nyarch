@@ -26,14 +26,16 @@ window#waybar { background: transparent; color: #E5E7F5; }
 
 /* ── логотип ── */
 #custom-logo {
-    color: #E3D7FF;
-    font-weight: 800;
-    font-size: 15px;
-    padding: 0 16px;
-    background: linear-gradient(135deg, rgba(92, 78, 150, 0.92), rgba(60, 50, 110, 0.90));
-    border-color: rgba(227, 215, 255, 0.45);
+    min-width: 36px;
+    padding: 0;
+    background-color: rgba(14, 10, 36, 0.80);
+    background-image: url("northling-logo.png");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 26px 26px;
+    border-color: rgba(227, 215, 255, 0.35);
 }
-#custom-logo:hover { color: #E5E7F5; border-color: #D284E5; }
+#custom-logo:hover { border-color: #D284E5; background-color: rgba(60, 40, 130, 0.85); }
 
 /* ── рабочие столы: точки, активный растягивается в «пилюлю» ── */
 #workspaces { padding: 0 8px; }

@@ -116,19 +116,31 @@ hl.config({
     },
 })
 
--- Анимации Northling: мягкое «пружинистое» появление окон, скольжение столов, вращающаяся рамка.
--- Кривые: silk — резкий старт и долгое плавное затухание, spring — лёгкий перелёт.
-hl.curve("silk",   { type = "bezier", points = { {0.16, 1.00}, {0.30, 1.00} } })
-hl.curve("spring", { type = "bezier", points = { {0.34, 1.35}, {0.64, 1.00} } })
+-- Анимации Northling: «как в macOS» — быстрый старт, долгое мягкое затухание, почти без перелёта.
+--   ios    — стандартный iOS ease-out (0.32, 0.72, 0, 1): основа всего
+--   settle — лёгкий демпфированный перелёт для появления окон
+--   out    — ускорение на выходе: закрытие быстрее открытия
+hl.curve("ios",    { type = "bezier", points = { {0.32, 0.72}, {0.00, 1.00} } })
+hl.curve("settle", { type = "bezier", points = { {0.34, 1.12}, {0.64, 1.00} } })
+hl.curve("out",    { type = "bezier", points = { {0.40, 0.00}, {0.80, 0.30} } })
 hl.curve("linear", { type = "bezier", points = { {0.00, 0.00}, {1.00, 1.00} } })
-hl.animation({ leaf = "windowsIn",    enabled = true, speed = 5.5, bezier = "spring", style = "popin 80%" })
-hl.animation({ leaf = "windowsOut",   enabled = true, speed = 4.0, bezier = "silk",   style = "popin 86%" })
-hl.animation({ leaf = "windowsMove",  enabled = true, speed = 4.5, bezier = "silk" })
-hl.animation({ leaf = "fade",         enabled = true, speed = 3.5, bezier = "silk" })
-hl.animation({ leaf = "border",       enabled = true, speed = 6.0, bezier = "silk" })
+hl.animation({ leaf = "windowsIn",    enabled = true, speed = 5.0, bezier = "settle", style = "popin 88%" })
+hl.animation({ leaf = "windowsOut",   enabled = true, speed = 3.6, bezier = "out",    style = "popin 90%" })
+hl.animation({ leaf = "windowsMove",  enabled = true, speed = 5.0, bezier = "ios" })
+hl.animation({ leaf = "fade",         enabled = true, speed = 4.0, bezier = "ios" })
+hl.animation({ leaf = "border",       enabled = true, speed = 6.0, bezier = "ios" })
 hl.animation({ leaf = "borderangle",  enabled = true, speed = 60,  bezier = "linear", style = "loop" })
-hl.animation({ leaf = "layers",       enabled = true, speed = 4.5, bezier = "spring", style = "popin 90%" })
-hl.animation({ leaf = "workspaces",   enabled = true, speed = 5.0, bezier = "silk",   style = "slidefade 18%" })
+hl.animation({ leaf = "layersIn",     enabled = true, speed = 4.6, bezier = "ios",    style = "popin 94%" })
+hl.animation({ leaf = "layersOut",    enabled = true, speed = 3.2, bezier = "out",    style = "popin 96%" })
+hl.animation({ leaf = "fadeLayers",   enabled = true, speed = 4.0, bezier = "ios" })
+hl.animation({ leaf = "workspaces",   enabled = true, speed = 5.5, bezier = "ios",    style = "slidefade 12%" })
+
+-- Стекло: размытие за нашими панелями (бар, Пуск, центр управления, док, виджеты)
+hl.layer_rule({ match = { namespace = "waybar" },                       blur = true, ignore_alpha = 0.2 })
+hl.layer_rule({ match = { namespace = "northling-(start|control)" },    blur = true, ignore_alpha = 0.2 })
+hl.layer_rule({ match = { namespace = "northling-(dock|widgets)" },     blur = true, ignore_alpha = 0.2 })
+-- Пуск и центр управления: проявление без «прыжка» — анимацию выезда карточки делает сам виджет
+hl.layer_rule({ match = { namespace = "northling-(start|control)" },    animation = "fade" })
 
 -- ── F. Горячие клавиши ───────────────────────────────────────────────────────
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))                  -- терминал

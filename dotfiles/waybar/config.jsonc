@@ -13,7 +13,7 @@
     "modules-right":  ["group/sys", "group/io", "tray", "custom/control", "custom/notification", "custom/power"],
 
     "custom/logo": {
-        "format": "n.",
+        "format": " ",
         "tooltip": false,
         "on-click": "~/.local/bin/northling-start",
         "on-click-right": "~/.local/bin/northling-start settings"

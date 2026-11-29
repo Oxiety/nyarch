@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-beta.18
+- Логотип Northling (favicon сайта) — на кнопке Пуска в Waybar и в шапке Пуска; исходник `assets/brand/northling-logo.svg`.
+- Плавность «как в macOS»: iOS-кривая `ios`, демпфированный `settle`, быстрое закрытие; слои (`layersIn/Out`, `fadeLayers`). Пуск: карточка выезжает снизу и проявляется (260 мс, ease-out), закрытие 140 мс.
+- Стекло: размытие за баром, Пуском, центром управления, доком и виджетами (`layer_rule` blur + `ignore_alpha`).
+- Пуск компактнее: карточка 820×580, меньше шапка и подсказка, мягче скрим.
+
 ## 0.1.0-beta.17
 - AUR-пакеты (`northling shell install`, VS Code, `northling update` → `paru -Syu`) ставятся без вопроса «Продолжить обзор?» (`--skipreview`). Вернуть просмотр PKGBUILD: `touch ~/.config/northling/paru-review`.
 - `northling shell install/enable` пишет, какого пакета не хватает.

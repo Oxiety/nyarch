@@ -334,7 +334,7 @@ class Start(Gtk.Window):
 
         self.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         add_classes(self.card, "start-card")
-        self.card.set_size_request(900, 620)
+        self.card.set_size_request(820, 580)
         self.card.set_halign(Gtk.Align.CENTER)
         self.card.set_valign(Gtk.Align.CENTER)
         scrim.add(self.card)
@@ -352,15 +352,21 @@ class Start(Gtk.Window):
         self.stack.add_named(self.build_settings(), "settings")
         self.stack.add_named(self.build_power(), "power")
         self.card.pack_start(self.stack, True, True, 0)
-        self.card.pack_start(lbl("Esc — закрыть   ·   Enter — открыть   ·   ↑↓ — выбор   ·   Ctrl+1…6 — вкладки   ·   2+2 · > команда · ? поиск в сети",
+        self.card.pack_start(lbl("Esc закрыть  ·  Enter открыть  ·  Ctrl+1…6 вкладки  ·  2+2 калькулятор  ·  > команда  ·  ? поиск в сети",
                                  "hint", 0.5, 120), False, False, 0)
 
         self.connect("key-press-event", self.on_key)
         self.connect("destroy", lambda *_: Gtk.main_quit())
         self.show_tab(tab)
         self.refresh_results("")
+        self._closing = False
+        self.card.set_opacity(0.0)
+        self.card.set_margin_top(26)
         self.show_all()
         self.entry.grab_focus()
+        # страховка: если анимация почему-то не пошла, карточка всё равно появится
+        GLib.timeout_add(700, self._ensure_visible)
+        GLib.idle_add(self._animate_in)
 
     # --- данные ---
     @staticmethod
@@ -389,7 +395,13 @@ class Start(Gtk.Window):
     # --- шапка ---
     def build_header(self):
         box = Gtk.Box(spacing=18)
-        logo = lbl("n.", "start-logo")
+        try:
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(os.path.join(HERE, "northling-logo.png"), 52, 52, True)
+            logo = Gtk.Image.new_from_pixbuf(pb)
+            add_classes(logo, "start-logo-img")
+        except Exception as e:  # нет картинки — запасной текстовый логотип
+            print("logo:", e, file=sys.stderr)
+            logo = lbl("n.", "start-logo")
         box.pack_start(logo, False, False, 0)
         right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         now = datetime.datetime.now()
@@ -405,7 +417,7 @@ class Start(Gtk.Window):
         files = data.mascot_files()
         if files:  # Норт выглядывает справа, каждый раз в новом настроении
             try:
-                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(random.choice(files)[1], 150, 96, True)
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(random.choice(files)[1], 120, 76, True)
                 box.pack_end(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
             except Exception as e:
                 print("mascot:", e, file=sys.stderr)
@@ -920,8 +932,49 @@ class Start(Gtk.Window):
             return True
         return False
 
+    # --- плавность: карточка выезжает снизу и проявляется (как в macOS), закрытие — быстрее и тише ---
+    def _animate(self, ms, apply, ease, done=None):
+        t0 = []
+
+        def tick(_w, clock, _d=None):
+            now = clock.get_frame_time()
+            if not t0:
+                t0.append(now)
+            p = min(1.0, (now - t0[0]) / (ms * 1000.0))
+            apply(ease(p))
+            if p >= 1.0:
+                if done:
+                    done()
+                return False
+            return True
+        self.add_tick_callback(tick, None)
+
+    def _animate_in(self):
+        def apply(e):
+            self.card.set_opacity(e)
+            self.card.set_margin_top(int(26 * (1.0 - e)))
+        self._animate(260, apply, lambda p: 1.0 - (1.0 - p) ** 4)   # ease-out quart
+        return False
+
+    def _ensure_visible(self):
+        if not self._closing:
+            self.card.set_opacity(1.0)
+            self.card.set_margin_top(0)
+        return False
+
     def close_now(self):
-        Gtk.main_quit()
+        if self._closing:
+            return
+        self._closing = True
+
+        def apply(e):
+            self.card.set_opacity(1.0 - e)
+            self.card.set_margin_top(int(14 * e))
+        try:
+            self._animate(140, apply, lambda p: p ** 3, done=Gtk.main_quit)   # ease-in cubic
+        except Exception:
+            Gtk.main_quit()
+        GLib.timeout_add(400, lambda: (Gtk.main_quit(), False)[1])           # страховка
 
 
 def main():
