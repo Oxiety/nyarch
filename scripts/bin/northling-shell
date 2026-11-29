@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# northling-shell — переключатель оболочки рабочего стола.
+#   northling shell status        что сейчас включено и чего не хватает
+#   northling shell install       поставить caelestia-shell (AUR, через paru)
+#   northling shell enable        включить новую оболочку Caelestia в палитре Northling Midnight
+#   northling shell disable       вернуть классику (Waybar + SwayNC + виджеты + док)
+#   northling shell restart       перезапустить текущую оболочку
+#   northling shell scheme midnight|dynamic   цвета: фирменные Northling или из обоев
+#   northling shell wall ФАЙЛ     поставить обои (и сохранить выбранную схему цветов)
+# Откат безопасен: конфиги классики не трогаются, переключается только режим.
+set -u
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/northling"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia"
+cconf="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia"
+modef="$conf/shell-mode"
+schemef="$conf/shell-scheme"
+repo="$(cat "$conf/repo-path" 2>/dev/null)"
+here="$(dirname "$(readlink -f "$0")")"
+src="$repo/shell/caelestia"
+
+say()  { printf '%s\n' "$*"; }
+warn() { printf '⚠ %s\n' "$*" >&2; }
+have() { command -v "$1" >/dev/null 2>&1; }
+mode() { local m; m="$(cat "$modef" 2>/dev/null)"; [ "$m" = caelestia ] && echo caelestia || echo classic; }
+in_hypr() { [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && have hyprctl; }
+need_repo() { [ -d "$src" ] || { warn "Не найдена папка проекта ($src). Запусти: bash install.sh"; exit 1; }; }
+
+ready() { have caelestia && have qs; }
+
+backup_if_different() { # источник назначение
+  local s="$1" d="$2"
+  if [ -f "$d" ] && ! cmp -s "$s" "$d"; then
+    local bdir="$conf/shell-backups"; mkdir -p "$bdir"
+    cp -a "$d" "$bdir/$(basename "$d").$(date +%Y%m%d-%H%M%S)"
+  fi
+}
+
+write_config() {
+  need_repo
+  mkdir -p "$cconf" "$state"
+  # shell.json — твой, если ты его менял: не затираем (кладём рядом .northling-new)
+  if [ -f "$cconf/shell.json" ] && ! cmp -s "$src/shell.json" "$cconf/shell.json"; then
+    if [ -f "$conf/shell-json.sha" ] && [ "$(sha256sum "$cconf/shell.json" | cut -d' ' -f1)" = "$(cat "$conf/shell-json.sha")" ]; then
+      install -m644 "$src/shell.json" "$cconf/shell.json"            # наша прежняя версия — обновляем
+    else
+      backup_if_different "$src/shell.json" "$cconf/shell.json"
+      install -m644 "$src/shell.json" "$cconf/shell.json.northling-new"
+      warn "Ты менял ~/.config/caelestia/shell.json — оставил как есть. Новая версия: shell.json.northling-new"
+    fi
+  else
+    install -m644 "$src/shell.json" "$cconf/shell.json"
+  fi
+  sha256sum "$cconf/shell.json" 2>/dev/null | cut -d' ' -f1 > "$conf/shell-json.sha" 2>/dev/null || true
+  apply_scheme "$(cat "$schemef" 2>/dev/null || echo midnight)"
+}
+
+apply_scheme() {
+  case "$1" in
+    midnight)
+      need_repo; mkdir -p "$state"
+      backup_if_different "$src/scheme.json" "$state/scheme.json"
+      install -m644 "$src/scheme.json" "$state/scheme.json"
+      echo midnight > "$schemef" ;;
+    dynamic)
+      echo dynamic > "$schemef"
+      if ready && [ -e "$state/wallpaper/path.txt" ]; then caelestia scheme set -n dynamic >/dev/null 2>&1 || warn "Не вышло включить dynamic — сначала поставь обои."; fi ;;
+    *) warn "Схема: midnight или dynamic"; return 1 ;;
+  esac
+}
+
+stop_classic() {
+  pkill -x waybar 2>/dev/null; pkill -x swaync 2>/dev/null; pkill -x swaybg 2>/dev/null
+  pkill -x hypridle 2>/dev/null
+  "$here/northling-widgets" stop >/dev/null 2>&1; "$here/northling-dock" stop >/dev/null 2>&1
+  return 0
+}
+
+start_classic() {
+  setsid -f swaybg -i "$conf/wallpaper" -m fill >/dev/null 2>&1 </dev/null
+  setsid -f sh -c 'pkill -x mako; pkill -x dunst; sleep 0.4; swaync' >/dev/null 2>&1 </dev/null
+  setsid -f waybar >/dev/null 2>&1 </dev/null
+  setsid -f hypridle >/dev/null 2>&1 </dev/null
+  "$here/northling-widgets" start >/dev/null 2>&1; "$here/northling-dock" start >/dev/null 2>&1
+  return 0
+}
+
+cmd="${1:-status}"; [ $# -gt 0 ] && shift
+case "$cmd" in
+  status)
+    say "Режим оболочки: $(mode)"
+    say "Схема цветов:   $(cat "$schemef" 2>/dev/null || echo midnight)"
+    if ready; then say "caelestia + quickshell: установлены"; else say "caelestia + quickshell: НЕ установлены  →  northling shell install"; fi
+    pgrep -x qs >/dev/null && say "quickshell: запущен" || say "quickshell: не запущен"
+    ;;
+
+  install)
+    have paru || { warn "Нужен paru (его ставит установщик Northling: bash install.sh)."; exit 1; }
+    [ "$(id -u)" -eq 0 ] && { warn "Не запускай от root: AUR собирается от обычного пользователя."; exit 1; }
+    say "Ставлю caelestia-shell и caelestia-cli из AUR (сборка может занять несколько минут)…"
+    say "Уже на системе: если делал это из графики и монитор гаснет — запусти из TTY (Ctrl+Alt+F3)."
+    paru -S --needed caelestia-shell caelestia-cli ttf-material-symbols-variable || exit 1
+    ready && say "Готово. Теперь:  northling shell enable" || warn "Пакеты поставились, но caelestia/qs не найдены в PATH."
+    ;;
+
+  enable)
+    ready || { warn "caelestia ещё не установлен. Сначала:  northling shell install"; exit 1; }
+    write_config
+    echo caelestia > "$modef"
+    if in_hypr; then
+      stop_classic
+      hyprctl reload >/dev/null 2>&1            # перечитать hyprland.lua — подхватятся бинды Caelestia
+      pgrep -x qs >/dev/null || setsid -f caelestia shell -d >/dev/null 2>&1 </dev/null
+      # обои: подхватываем текущие, чтобы фон не стал пустым
+      if [ -e "$conf/wallpaper" ]; then "$0" wall "$(readlink -f "$conf/wallpaper")" >/dev/null 2>&1; fi
+      say "Caelestia включён. Super+R — лаунчер, Super+N — боковая панель, Super+K — панели, Super+L — блокировка."
+      say "Вернуть как было:  northling shell disable"
+    else
+      say "Режим сохранён. Он применится при следующем входе в Hyprland (или запусти эту команду внутри Hyprland)."
+    fi
+    ;;
+
+  disable)
+    echo classic > "$modef"
+    have caelestia && caelestia shell -k >/dev/null 2>&1
+    pkill -x qs 2>/dev/null
+    if in_hypr; then
+      hyprctl reload >/dev/null 2>&1
+      start_classic
+      say "Классика возвращена (Waybar + SwayNC + виджеты + док)."
+    else
+      say "Режим сохранён. Применится при следующем входе в Hyprland."
+    fi
+    ;;
+
+  restart)
+    if [ "$(mode)" = caelestia ]; then
+      ready || { warn "caelestia не установлен"; exit 1; }
+      caelestia shell -r -d >/dev/null 2>&1 || { caelestia shell -k >/dev/null 2>&1; setsid -f caelestia shell -d >/dev/null 2>&1 </dev/null; }
+      say "Caelestia перезапущен."
+    else
+      stop_classic; start_classic; say "Классика перезапущена."
+    fi
+    ;;
+
+  scheme)
+    apply_scheme "${1:-}" && say "Схема: $(cat "$schemef")"
+    ;;
+
+  wall|wallpaper)
+    f="${1:-}"; [ -f "$f" ] || { warn "Файл не найден: $f"; exit 1; }
+    ready || { warn "caelestia не установлен"; exit 1; }
+    caelestia wallpaper -f "$f" >/dev/null 2>&1 || { warn "caelestia wallpaper не сработал"; exit 1; }
+    # caelestia после смены обоев перекрашивает всё под картинку; для «midnight» возвращаем фирменную палитру
+    if [ "$(cat "$schemef" 2>/dev/null || echo midnight)" = midnight ]; then sleep 0.6; apply_scheme midnight; fi
+    ;;
+
+  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

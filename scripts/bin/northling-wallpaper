@@ -42,6 +42,12 @@ esac
 mkdir -p "$conf"
 ln -sfn "$(readlink -f "$file")" "$link"
 
+# Режим Caelestia: обои рисует сама оболочка (swaybg не нужен)
+if [ "$(cat "$conf/shell-mode" 2>/dev/null)" = caelestia ] && command -v caelestia >/dev/null 2>&1; then
+  "$(dirname "$(readlink -f "$0")")/northling-shell" wall "$(readlink -f "$file")" && notify "Обои: ${file##*/}"
+  exit 0
+fi
+
 # запускаем новый swaybg и только потом гасим старый — без мигания
 old="$(pgrep -x swaybg || true)"
 setsid -f swaybg -i "$link" -m fill >/dev/null 2>&1 </dev/null

@@ -18,6 +18,17 @@ local lock        = "pidof hyprlock || hyprlock"
 local shot        = HOME .. "/.local/bin/northling-screenshot"
 local mainMod     = "SUPER"
 
+-- Режим оболочки: «classic» (Waybar + SwayNC + виджеты + док) или «caelestia» (Quickshell).
+-- Переключается командой `northling shell enable|disable`, пишет файл ~/.config/northling/shell-mode.
+-- Нет файла или в нём что-то другое — значит classic (ничего не ломается).
+local function shellMode()
+    local f = io.open(HOME .. "/.config/northling/shell-mode", "r")
+    if not f then return "classic" end
+    local m = f:read("*l"); f:close()
+    return (m == "caelestia") and "caelestia" or "classic"
+end
+local CAEL = (shellMode() == "caelestia")
+
 -- ── B. Окружение ─────────────────────────────────────────────────────────────
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
@@ -122,12 +133,26 @@ hl.animation({ leaf = "workspaces",   enabled = true, speed = 5.0, bezier = "sil
 -- ── F. Горячие клавиши ───────────────────────────────────────────────────────
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))                  -- терминал
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))               -- файлы
-hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))                      -- «Пуск» Northling
 hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("rofi -show drun"))   -- запасной лаунчер (rofi)
 hl.bind(mainMod .. " + C", hl.dsp.window.close())                      -- закрыть окно
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(lock))                      -- блокировка
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(HOME .. "/.local/bin/northling-start clip"))   -- буфер обмена
-hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(HOME .. "/.local/bin/northling-control"))      -- центр управления
+
+if CAEL then
+    -- Caelestia: все панели открываются глобальными шорткатами Quickshell
+    hl.bind(mainMod .. " + R", hl.dsp.global("caelestia:launcher"))    -- лаунчер (> — действия, @ — спец-команды)
+    hl.bind(mainMod .. " + A", hl.dsp.global("caelestia:dashboard"))   -- дашборд: погода, плеер, нагрузка
+    hl.bind(mainMod .. " + N", hl.dsp.global("caelestia:sidebar"))     -- боковая панель: уведомления
+    hl.bind(mainMod .. " + K", hl.dsp.global("caelestia:showall"))     -- показать/скрыть все панели
+    hl.bind(mainMod .. " + U", hl.dsp.global("caelestia:utilities"))   -- быстрые утилиты (запись, VPN…)
+    hl.bind(mainMod .. " + L", hl.dsp.global("caelestia:lock"))        -- блокировка
+    hl.bind("CTRL + ALT + Delete", hl.dsp.global("caelestia:session")) -- меню выключения
+    hl.bind("CTRL + ALT + C", hl.dsp.global("caelestia:clearNotifs"), { locked = true })
+    hl.bind("CTRL + SUPER + ALT + R", hl.dsp.exec_cmd("caelestia shell -r -d"), { release = true })  -- перезапуск оболочки
+else
+    hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))                  -- «Пуск» Northling
+    hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(lock))                  -- блокировка
+    hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(HOME .. "/.local/bin/northling-control"))      -- центр управления
+end
 hl.bind(mainMod .. " + G", hl.dsp.exec_cmd(HOME .. "/.local/bin/northling-gamemode toggle")) -- игровой режим
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
 
@@ -200,17 +225,29 @@ hl.window_rule({
     float = true,
 })
 
+-- ── G2. Слои Caelestia ───────────────────────────────────────────────────────
+-- Размытие самих панелей Caelestia включает сама оболочка (правило caelestia-drawers).
+-- Здесь только анимации — как в её собственных дотфайлах.
+if CAEL then
+    hl.layer_rule({ match = { namespace = "caelestia-(border-exclusion|area-picker)" }, no_anim = true })
+    hl.layer_rule({ match = { namespace = "caelestia-(drawers|background)" }, animation = "fade" })
+end
+
 -- ── H. Автозапуск ────────────────────────────────────────────────────────────
--- Обои: swaybg читает симлинк ~/.config/northling/wallpaper — меняй картинку командой
--- northling-wallpaper, этот файл править не нужно.
+-- classic: обои — swaybg читает симлинк ~/.config/northling/wallpaper (меняй командой northling-wallpaper).
+-- caelestia: обои, панель, уведомления, блокировка и простой — всё делает сама оболочка.
 hl.on("hyprland.start", function()
-    hl.exec_cmd("swaybg -i " .. HOME .. "/.config/northling/wallpaper -m fill")
-    hl.exec_cmd("sh -c 'pkill -x mako; pkill -x dunst; sleep 0.4; swaync'")   -- mako/dunst/другие демоны занимают имя уведомлений и ломают swaync
-    hl.exec_cmd("waybar")
-    hl.exec_cmd(HOME .. "/.local/bin/northling-widgets start")
-    hl.exec_cmd(HOME .. "/.local/bin/northling-dock start")
+    if CAEL then
+        hl.exec_cmd("sh -c 'pkill -x mako; pkill -x dunst; pkill -x swaync; sleep 0.3; caelestia shell -d'")
+    else
+        hl.exec_cmd("swaybg -i " .. HOME .. "/.config/northling/wallpaper -m fill")
+        hl.exec_cmd("sh -c 'pkill -x mako; pkill -x dunst; sleep 0.4; swaync'")   -- mako/dunst/другие демоны занимают имя уведомлений и ломают swaync
+        hl.exec_cmd("waybar")
+        hl.exec_cmd(HOME .. "/.local/bin/northling-widgets start")
+        hl.exec_cmd(HOME .. "/.local/bin/northling-dock start")
+        hl.exec_cmd("hypridle")
+    end
     hl.exec_cmd("sh -c 'command -v kdeconnect-indicator >/dev/null && kdeconnect-indicator'")
-    hl.exec_cmd("hypridle")
     hl.exec_cmd("nm-applet --indicator")
     hl.exec_cmd("wl-paste --type text  --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")

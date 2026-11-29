@@ -1,0 +1,49 @@
+{
+    "appearance": {
+        "rounding": { "scale": 1.15 },
+        "transparency": { "enabled": true, "base": 0.82, "layers": 0.38 }
+    },
+    "general": {
+        "apps": {
+            "terminal": ["kitty"],
+            "audio": ["pavucontrol"],
+            "playback": ["mpv"],
+            "explorer": ["dolphin"]
+        },
+        "idle": {
+            "lockBeforeSleep": true,
+            "inhibitWhenAudio": true,
+            "timeouts": [
+                { "timeout": 600, "idleAction": "lock" },
+                { "timeout": 780, "idleAction": "dpms off", "returnAction": "dpms on" },
+                { "timeout": 1800, "idleAction": ["systemctl", "suspend"] }
+            ]
+        }
+    },
+    "background": {
+        "enabled": true,
+        "wallpaperEnabled": true,
+        "desktopClock": {
+            "enabled": true,
+            "position": "bottom-right",
+            "background": { "enabled": true, "opacity": 0.55, "blur": true }
+        },
+        "visualiser": { "enabled": true, "autoHide": true, "blur": true }
+    },
+    "bar": {
+        "persistent": true,
+        "clock": { "showDate": true, "showIcon": true },
+        "workspaces": { "shown": 6, "displayType": "shapes", "showWindows": true },
+        "statusIcons": [
+            { "id": "lockStatus", "enabled": true },
+            { "id": "audio", "enabled": true },
+            { "id": "microphone", "enabled": false },
+            { "id": "kbLayout", "enabled": true },
+            { "id": "network", "enabled": true },
+            { "id": "bluetooth", "enabled": false },
+            { "id": "battery", "enabled": false }
+        ]
+    },
+    "notifs": { "expire": true, "defaultExpireTimeout": 6000 },
+    "paths": { "wallpaperDir": "~/Pictures/Wallpapers" }
+}

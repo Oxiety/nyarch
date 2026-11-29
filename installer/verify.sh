@@ -73,8 +73,15 @@ nl_verify() {
     fi
     local mon; mon="$(hyprctl monitors 2>/dev/null | grep -E '^\s*[0-9]+x[0-9]+@' | head -n1 | sed 's/^[[:space:]]*//')"
     [ -n "$mon" ] && { case "$mon" in 1920x1080@1[12]*) vok "монитор: $mon" ;; 1920x1080@*) vwarn "монитор работает как «$mon» (режим «preferred»). Если нужны 120 Гц — посмотри hyprctl monitors и впиши режим в hyprland.lua" ;; *) vwarn "монитор работает как «$mon», ожидалось 1920x1080" ;; esac; }
-    [ "${WITH_WIDGETS:-1}" = 1 ] && { pgrep -f northling_widgets.py >/dev/null && vok "запущены виджеты" || vwarn "виджеты не запущены: northling widgets restart (лог: northling widgets status)"; }
-    for c in waybar swaync swaybg hypridle; do pgrep -x "$c" >/dev/null && vok "запущен: $c" || vwarn "не запущен: $c"; done
+    if [ "$(cat "$NL_CONF/shell-mode" 2>/dev/null)" = caelestia ]; then
+      # режим Caelestia: бар, уведомления, обои и блокировку ведёт одна программа — quickshell
+      pgrep -x qs >/dev/null && vok "запущена оболочка Caelestia (quickshell)" || vwarn "Caelestia не запущена: northling shell restart (или вернись: northling shell disable)"
+      have caelestia || vwarn "caelestia не установлена: northling shell install"
+      for c in waybar swaync; do pgrep -x "$c" >/dev/null && vwarn "параллельно работает $c — он конфликтует с Caelestia: pkill -x $c"; done
+    else
+      [ "${WITH_WIDGETS:-1}" = 1 ] && { pgrep -f northling_widgets.py >/dev/null && vok "запущены виджеты" || vwarn "виджеты не запущены: northling widgets restart (лог: northling widgets status)"; }
+      for c in waybar swaync swaybg hypridle; do pgrep -x "$c" >/dev/null && vok "запущен: $c" || vwarn "не запущен: $c"; done
+    fi
     pgrep -x mako >/dev/null && vwarn "работает старый mako — он конфликтует с swaync за уведомления; закрой: pkill mako"
   fi
 

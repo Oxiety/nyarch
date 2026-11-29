@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-beta.16
+- Новая опциональная оболочка **Caelestia** (Quickshell) в палитре Northling Midnight: `northling shell install|enable|disable|status|restart|scheme|wall`. Классика (Waybar + SwayNC + виджеты + док) остаётся и включается обратно одной командой.
+- `dotfiles/hypr/hyprland.lua` читает режим из `~/.config/northling/shell-mode`: в режиме caelestia — глобальные шорткаты оболочки (Super+R/A/N/K/U/L), анимации слоёв, автозапуск `caelestia shell -d` вместо Waybar/SwayNC/swaybg/hypridle.
+- `shell/caelestia/shell.json` и `scheme.json` (генератор — `scripts/dev/gen-caelestia-scheme.py`); `northling wallpaper` в режиме Caelestia ставит обои через оболочку и возвращает фирменную палитру.
+- `northling doctor` знает про режим Caelestia. Удалён устаревший файл «КЛОДУ ЗАМЕТКИ».
 ## 0.1.0-beta.15
 - Официальный `dotfiles/zsh/zshrc` заменён присланным владельцем (приветствие «n. workspace session», алиасы, история, личный `~/.p10k.northling.zsh` в приоритете). `p10k.zsh` в репо — тот же, что и был; «n.»-промпт живёт в личном `~/.p10k.northling.zsh` на машине.
 
