@@ -30,4 +30,5 @@ case "$mode" in
 esac
 
 wl-copy < "$file"
+"$(dirname "$(readlink -f "$0")")/northling-sound" screenshot
 command -v notify-send >/dev/null 2>&1 && notify-send -i "$file" "Скриншот сохранён" "$file (и в буфере обмена)"

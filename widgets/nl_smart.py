@@ -73,8 +73,8 @@ def human_duration(sec):
 
 
 def timer_cmd(sec):
-    return ["sh", "-c", f"sleep {int(sec)}; notify-send -u critical -a Northling 'Таймер' 'Время вышло ♡'; "
-                        "command -v paplay >/dev/null && paplay /usr/share/sounds/freedesktop/stereo/complete.oga"]
+    snd = os.path.expanduser("~/.local/bin/northling-sound")
+    return ["sh", "-c", f"sleep {int(sec)}; {snd} timer; notify-send -u critical -a Northling 'Таймер' 'Время вышло ♡'"]
 
 
 # ── эмодзи и каомодзи (:uwu, :cat) ──
@@ -99,6 +99,27 @@ def emoji_search(q):
 # ── «погладить Норта» ──
 PET_WORDS = {"погладить", "погладь", "pet", "pet north", "мур", "мяу", "nya", "ня", "uwu", "уву", "owo"}
 PET_LINES = ["мур ♡", "nya~", "ой, щекотно!", "ещё, ещё!", "(˶ᵔ ᵕ ᵔ˶)", "хвост виляет", "Норт доволен ✧", "uwu", "мррр…"]
+
+
+# Реплики Норта. Oasis — только настоящие отсылки: названия песен/альбомов и реальные события (без цитат текстов).
+NORT_LINES = [
+    "what's the story, northling glory? :3",
+    "Definitely Maybe: я точно, может быть, всё починю ♡",
+    "Don't Look Back in Anger — это просто ещё один ребут",
+    "Roll With It~ ✧",
+    "Live Forever, northling ✧ (пока не отключат свет)",
+    "Be Here Now: закрой лишние вкладки, мур",
+    "Supersonic, как твой SSD ✧",
+    "Slide Away, лишние окна",
+    "Some Might Say, что Arch сложный. Но не мы ♡",
+    "Cigarettes & Alcohol? Нет, чай и печеньки ♡",
+    "Knebworth '96: две ночи и сотни тысяч людей. А у тебя пока 3 окна ♡",
+    "Битва Britpop 1995: Roll With It против Country House. Я всё равно за Oasis ♡",
+    "Oasis Live '25 — реюнион всё-таки случился. Мур.",
+    "Wonderwall на гитаре сыгран 0 раз за сессию. Пока.",
+    "Gallagher Brothers, tabs vs spaces edition",
+    "Mad for it! ✧",
+]
 
 
 def is_pet(q):

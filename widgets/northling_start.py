@@ -368,6 +368,8 @@ class Start(Gtk.Window):
         # страховка: если анимация почему-то не пошла, карточка всё равно появится
         GLib.timeout_add(700, self._ensure_visible)
         GLib.idle_add(self._animate_in)
+        if random.random() < 0.35:     # иногда Норт говорит что-нибудь при открытии
+            GLib.timeout_add(600, lambda: (self.say(random.choice(smart.NORT_LINES), 3600), False)[1])
 
     # --- данные ---
     @staticmethod
@@ -987,7 +989,8 @@ class Start(Gtk.Window):
         GLib.timeout_add(ms, lambda: (self.hello.set_text(self._hello_text) if sid == self._say_id else None, False)[1])
 
     def pet(self):
-        self.say(random.choice(smart.PET_LINES))
+        self.say(random.choice(smart.PET_LINES + smart.NORT_LINES[:4]))
+        spawn([os.path.expanduser("~/.local/bin/northling-sound"), "chirp"])
         mascot, files = getattr(self, "mascot", None), getattr(self, "_mascot_files", None)
         if mascot is None or not files:
             return

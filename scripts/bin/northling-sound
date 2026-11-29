@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# northling-sound — системные звуки Northling.
+#   northling sound NAME      сыграть: notify error success timer screenshot volume chirp login logout lock unlock
+#   northling sound on|off    включить / выключить все звуки
+#   northling sound test      проиграть все по очереди
+# Громкость звуков — переменная NORTHLING_SOUND_VOLUME (0.0–1.0, по умолчанию 0.55). Нужен pw-play (pipewire) или paplay.
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/northling"
+dir="${XDG_DATA_HOME:-$HOME/.local/share}/northling/sounds"
+off="$conf/sounds-off"
+vol="${NORTHLING_SOUND_VOLUME:-0.55}"
+
+play() { # файл
+  [ -f "$1" ] || return 1
+  if command -v pw-play >/dev/null 2>&1; then pw-play --volume "$vol" "$1" >/dev/null 2>&1
+  elif command -v paplay >/dev/null 2>&1; then paplay --volume "$(awk -v v="$vol" 'BEGIN{printf "%d", v*65536}')" "$1" >/dev/null 2>&1
+  else return 1; fi
+}
+
+case "${1:-}" in
+  on)   rm -f "$off"; echo "Звуки включены."; "$0" success; exit 0 ;;
+  off)  mkdir -p "$conf"; : > "$off"; echo "Звуки выключены (вернуть: northling sound on)."; exit 0 ;;
+  test) for n in notify success error timer screenshot volume chirp lock unlock login logout; do echo "▶ $n"; play "$dir/$n.wav"; sleep 0.4; done; exit 0 ;;
+  "")   sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+esac
+
+[ -e "$off" ] && exit 0
+name="${1//[^a-z]/}"
+# частые звуки (громкость при удержании клавиши) не накладываем друг на друга: не чаще раза в 0.12 с
+if [ "$name" = volume ]; then
+  stamp="${XDG_RUNTIME_DIR:-/tmp}/northling-sound-volume"
+  now=$(date +%s%N); last=$(cat "$stamp" 2>/dev/null || echo 0)
+  [ $(( (now - last) / 1000000 )) -lt 120 ] && exit 0
+  echo "$now" > "$stamp"
+fi
+( play "$dir/$name.wav" & ) >/dev/null 2>&1
+exit 0

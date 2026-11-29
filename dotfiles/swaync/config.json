@@ -20,6 +20,9 @@
     "fit-to-screen": false,
     "hide-on-clear": false,
     "hide-on-action": true,
+    "scripts": {
+        "northling-sound": { "exec": "sh -c '$HOME/.local/bin/northling-sound notify'", "app-name": ".*" }
+    },
     "script-fail-notify": true,
     "widgets": ["title", "dnd", "mpris", "notifications"],
     "widget-config": {

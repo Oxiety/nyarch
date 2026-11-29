@@ -44,6 +44,12 @@ assert sm.find_files("a") == [] and sm.find_files("*") == [] and sm.timer_cmd(5)
 for q in ("5 км в мили", "таймер 10м", "погладить", ":uwu", "/northling", "fire", ">ls", "?кот"):
     w.refresh_results(q)
 w.pet(); w.say("тест")
+assert len(sm.NORT_LINES) >= 10 and any("northling glory" in x for x in sm.NORT_LINES) and all(len(x) < 100 for x in sm.NORT_LINES)
+import glob, wave
+wavs = glob.glob(os.path.join(ROOT, "..", "assets", "sounds", "*.wav"))
+assert {os.path.basename(x)[:-4] for x in wavs} >= {"notify", "error", "success", "timer", "screenshot", "volume", "chirp", "login", "logout", "lock", "unlock"}
+for x in wavs:
+    with wave.open(x) as wf: assert wf.getnframes() > 1000 and wf.getframerate() == 44100
 print("Start smoke test OK")
 
 # ── «Установка», «Буфер» ──

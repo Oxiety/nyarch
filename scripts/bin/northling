@@ -2,6 +2,8 @@
 # northling — единая команда управления Northling Arch.
 #   northling update      обновить дизайн и конфиги (быстро; --full — ещё система, из TTY)
 #   northling shell       оболочка: enable (Caelestia) | disable (классика) | install | scheme
+#   northling boot        без чёрных экранов при загрузке: early-kms | sddm-wayland
+#   northling sound       системные звуки: on | off | test
 #   northling widgets     виджеты рабочего стола: start|stop|restart|config
 #   northling snapshot    снимки системы (Timeshift)
 #   northling gamemode    игровой режим on|off
@@ -31,6 +33,8 @@ case "$cmd" in
   doctor|check)      exec bash "$repo/installer/verify.sh" "$@" ;;
   wallpaper|wall)    [ $# -eq 0 ] && set -- --menu; exec "$here/northling-wallpaper" "$@" ;;
   shell)             exec "$here/northling-shell" "$@" ;;
+  boot)              exec "$here/northling-boot" "$@" ;;
+  sound)             exec "$here/northling-sound" "$@" ;;
   widgets)           exec "$here/northling-widgets" "$@" ;;
   start)             exec "$here/northling-start" "$@" ;;
   snapshot|snap)     exec "$here/northling-snapshot" "$@" ;;
@@ -42,5 +46,5 @@ case "$cmd" in
   diag)              exec bash "$here/northling-diag" "$@" ;;
   version|-v)        echo "Northling Arch $(cat "$repo/VERSION")" ;;
   path)              echo "$repo" ;;
-  *)                 sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *)                 sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

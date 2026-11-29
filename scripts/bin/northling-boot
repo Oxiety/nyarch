@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# northling-boot — убрать чёрные экраны при загрузке и входе (безопасно, с бэкапами и откатом).
+#   northling boot status             что сейчас настроено
+#   northling boot early-kms on|off   NVIDIA в initramfs: картинка не гаснет при передаче от ядра к графике
+#   northling boot sddm-wayland on|off  экран входа SDDM без X11 (нужен weston): без лишнего переключения экранов
+# Откат любого шага — та же команда с «off». Если экран входа не показался: Ctrl+Alt+F3 → northling boot sddm-wayland off
+set -u
+MODS="nvidia nvidia_modeset nvidia_uvm nvidia_drm"
+MKCONF=/etc/mkinitcpio.conf
+WCONF=/etc/sddm.conf.d/zz-northling-wayland.conf
+
+say()  { printf '%s\n' "$*"; }
+warn() { printf '⚠ %s\n' "$*" >&2; }
+ask()  { local r; read -r -p "$1 [y/N] " r; [ "$r" = y ] || [ "$r" = Y ] || [ "$r" = д ] || [ "$r" = Д ]; }
+
+mods_line() { grep -E '^MODULES=\(' "$MKCONF" | head -n1; }
+kms_state() { local l; l="$(mods_line)"; local m c=0; for m in $MODS; do case " $l " in *" $m "*|*"($m "*|*" $m)"*) c=$((c+1)) ;; esac; done; [ "$c" -eq 4 ] && echo on || echo off; }
+sddm_ds() { grep -hE '^[[:space:]]*DisplayServer[[:space:]]*=' /etc/sddm.conf /etc/sddm.conf.d/*.conf 2>/dev/null | tail -n1 | sed 's/.*=[[:space:]]*//' | grep . || echo x11; }
+
+status() {
+  say "Ядро NVIDIA в initramfs (early KMS): $(kms_state)     $(mods_line)"
+  say "Экран входа SDDM работает на:        $(sddm_ds)     $(command -v weston >/dev/null && echo '(weston установлен)' || echo '(weston не установлен)')"
+  say "Загрузчик: $( [ -d /boot/loader/entries ] && echo systemd-boot || { [ -f /etc/default/grub ] && echo GRUB || echo '?'; } )"
+}
+
+early_kms() {
+  case "${1:-}" in
+    on)
+      [ "$(kms_state)" = on ] && { say "Уже включено."; return 0; }
+      [ -n "$(mods_line)" ] || { warn "В $MKCONF нет однострочного MODULES=(...). Добавь вручную: MODULES=($MODS)"; return 1; }
+      local m
+      for m in $MODS; do modinfo -k "$(uname -r)" "$m" >/dev/null 2>&1 || { warn "Нет модуля $m для ядра $(uname -r) — initramfs сломался бы. Обнови систему и перезагрузись, потом повтори."; return 1; }; done
+      say "Добавлю в MODULES: $MODS, сделаю бэкап $MKCONF.northling.bak и пересоберу initramfs (sudo)."
+      ask "Продолжить?" || return 0
+      [ -f "$MKCONF.northling.bak" ] || sudo cp -a "$MKCONF" "$MKCONF.northling.bak" || return 1
+      sudo python3 - "$MKCONF" "$MODS" <<'PY' || return 1
+import re, sys
+p, mods = sys.argv[1], sys.argv[2].split()
+s = open(p, encoding="utf-8").read()
+m = re.search(r'^MODULES=\(([^)]*)\)', s, re.M)
+cur = m.group(1).split()
+new = cur + [x for x in mods if x not in cur]
+open(p, "w", encoding="utf-8").write(s[:m.start()] + "MODULES=(" + " ".join(new) + ")" + s[m.end():])
+PY
+      if ! sudo mkinitcpio -P; then
+        warn "mkinitcpio завершился с ошибкой — возвращаю прежний конфиг."
+        sudo cp -a "$MKCONF.northling.bak" "$MKCONF"; sudo mkinitcpio -P; return 1
+      fi
+      say "Готово. Перезагрузись и посмотри, стало ли короче чёрное после BIOS." ;;
+    off)
+      [ "$(kms_state)" = off ] && { say "Уже выключено."; return 0; }
+      ask "Убрать модули NVIDIA из MODULES и пересобрать initramfs?" || return 0
+      sudo python3 - "$MKCONF" "$MODS" <<'PY' || return 1
+import re, sys
+p, mods = sys.argv[1], set(sys.argv[2].split())
+s = open(p, encoding="utf-8").read()
+m = re.search(r'^MODULES=\(([^)]*)\)', s, re.M)
+new = [x for x in m.group(1).split() if x not in mods]
+open(p, "w", encoding="utf-8").write(s[:m.start()] + "MODULES=(" + " ".join(new) + ")" + s[m.end():])
+PY
+      sudo mkinitcpio -P && say "Откат сделан. Перезагрузись." ;;
+    *) status ;;
+  esac
+}
+
+sddm_wayland() {
+  case "${1:-}" in
+    on)
+      [ "$(sddm_ds)" = wayland ] && { say "Уже включено."; return 0; }
+      command -v weston >/dev/null || { say "Для greeter на Wayland нужен weston (иначе экран входа будет чёрным)."; ask "Поставить weston (pacman)?" || return 0; sudo pacman -S --needed weston || return 1; }
+      say "Создам $WCONF: SDDM будет показывать экран входа через weston (kiosk) вместо X11."
+      say "Если вход не покажется: Ctrl+Alt+F3 → northling boot sddm-wayland off"
+      ask "Продолжить?" || return 0
+      sudo install -d -m755 /etc/sddm.conf.d
+      printf '%s\n' "[General]" "DisplayServer=wayland" "GreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=xdg-shell" "" "[Wayland]" "CompositorCommand=weston --shell=kiosk" | sudo tee "$WCONF" >/dev/null
+      say "Готово. Применится при следующей загрузке (или: sudo systemctl restart sddm — выкинет из сессии!)." ;;
+    off)
+      [ -f "$WCONF" ] || { say "Уже выключено."; return 0; }
+      sudo rm -f "$WCONF" && say "Откат сделан: экран входа снова на X11." ;;
+    *) status ;;
+  esac
+}
+
+case "${1:-status}" in
+  status) status ;;
+  early-kms) shift; early_kms "${1:-}" ;;
+  sddm-wayland) shift; sddm_wayland "${1:-}" ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac
