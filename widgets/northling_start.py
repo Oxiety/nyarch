@@ -6,6 +6,7 @@ import ast, getpass, random, datetime, json, math, operator, os, re, shlex, subp
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nl_data as data
+import nl_smart as smart
 
 import gi
 gi.require_version("Gtk", "3.0")
@@ -405,9 +406,14 @@ class Start(Gtk.Window):
         box.pack_start(logo, False, False, 0)
         right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         now = datetime.datetime.now()
-        right.pack_start(lbl(f"{greeting(now)}, {getpass.getuser()}", "start-hello"), False, False, 0)
+        self._hello_text = f"{greeting(now)}, {getpass.getuser()}"
+        self.hello = lbl(self._hello_text, "start-hello")
+        right.pack_start(self.hello, False, False, 0)
         self.entry = Gtk.SearchEntry()
-        self.entry.set_placeholder_text("Поиск: приложения, бинды, калькулятор…")
+        self.entry.set_placeholder_text(random.choice([
+            "Поиск: приложения, бинды, калькулятор…", "Попробуй: 5 км в мили", "Попробуй: таймер 10м",
+            "Попробуй: /резюме — найти файл", "Попробуй: :uwu — эмодзи и каомодзи", "Попробуй: погладить ♡",
+            "Попробуй: название открытого окна"]))
         add_classes(self.entry, "start-search")
         self._debounce = 0
         self.entry.connect("search-changed", self.on_search_changed)
@@ -417,8 +423,15 @@ class Start(Gtk.Window):
         files = data.mascot_files()
         if files:  # Норт выглядывает справа, каждый раз в новом настроении
             try:
+                self._mascot_files = files
                 pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(random.choice(files)[1], 120, 76, True)
-                box.pack_end(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+                self.mascot = Gtk.Image.new_from_pixbuf(pb)
+                ev = Gtk.EventBox()
+                ev.set_visible_window(False)
+                ev.add(self.mascot)
+                ev.set_tooltip_text("Погладить Норта")
+                ev.connect("button-press-event", lambda *_: self.pet() or True)
+                box.pack_end(ev, False, False, 0)
             except Exception as e:
                 print("mascot:", e, file=sys.stderr)
         return box
@@ -524,6 +537,20 @@ class Start(Gtk.Window):
             calc = safe_calc(q)
             if calc is not None:
                 items.append(("calc", "󰃬", f"= {calc}", "Enter — скопировать результат", calc))
+            conv = smart.convert_units(q)
+            if conv:
+                items.append(("calc", "󰕑", f"{conv[0]} {conv[1]}", f"{conv[2]}  ·  Enter — скопировать", conv[0]))
+            secs = smart.parse_timer(q)
+            if secs:
+                items.append(("timer", "󱎫", f"Таймер на {smart.human_duration(secs)}", "Enter — запустить, скажу уведомлением", secs))
+            if smart.is_pet(q):
+                items.append(("pet", "󰩃", "Погладить Норта", "мур ♡", None))
+            if q.startswith(":"):
+                for name, sym in smart.emoji_search(q[1:]):
+                    items.append(("emoji", None, f"{sym}", f":{name}  ·  Enter — скопировать", sym))
+            if q.startswith("/") and len(q) > 2:
+                for pth in smart.find_files(q[1:]):
+                    items.append(("file", "󰈔", os.path.basename(pth), os.path.dirname(pth).replace(os.path.expanduser("~"), "~"), pth))
             if q.startswith(">") and q[1:].strip():
                 items.append(("run", "", q[1:].strip(), "Выполнить в терминале", q[1:].strip()))
             if q.startswith("?") and q[1:].strip():
@@ -536,6 +563,9 @@ class Start(Gtk.Window):
             scored.sort(key=lambda x: (x[0], x[1]))
             for _, _, a in scored[:40]:
                 items.append(("app", None, a["name"], a["id"], a))
+            if not q.startswith((">", "?", ":", "/")):
+                for title, cls, addr, ws in smart.find_windows(q):
+                    items.append(("win", "󰖲", title, f"Открытое окно · стол {ws} · Enter — перейти", addr))
             for title, rows in filter_binds(q)[:3]:
                 for keys, desc in rows[:3]:
                     items.append(("bind", "󰌌", desc, keys, None))
@@ -615,6 +645,22 @@ class Start(Gtk.Window):
             self.close_now()
         elif kind == "bind":
             self.show_tab("binds")
+        elif kind == "timer":
+            spawn(smart.timer_cmd(payload))
+            self.say(f"таймер на {smart.human_duration(payload)} ♡")
+            GLib.timeout_add(900, lambda: (self.close_now(), False)[1])
+        elif kind == "emoji":
+            spawn(["sh", "-c", f"printf %s {shlex.quote(payload)} | wl-copy"])
+            self.say("скопировано ♡")
+            GLib.timeout_add(700, lambda: (self.close_now(), False)[1])
+        elif kind == "file":
+            spawn(["xdg-open", payload])
+            self.close_now()
+        elif kind == "win":
+            spawn(["hyprctl", "dispatch", "focuswindow", f"address:{payload}"])
+            self.close_now()
+        elif kind == "pet":
+            self.pet()
 
     def activate_selected(self):
         row = self.list.get_selected_row() or (self.rows[0] if self.rows else None)
@@ -931,6 +977,32 @@ class Start(Gtk.Window):
             self.list.select_row(self.rows[i])
             return True
         return False
+
+    # --- живость: Норт реагирует на ласку ---
+    def say(self, text, ms=1800):
+        """Временно заменить приветствие короткой репликой."""
+        self.hello.set_text(text)
+        self._say_id = getattr(self, "_say_id", 0) + 1
+        sid = self._say_id
+        GLib.timeout_add(ms, lambda: (self.hello.set_text(self._hello_text) if sid == self._say_id else None, False)[1])
+
+    def pet(self):
+        self.say(random.choice(smart.PET_LINES))
+        mascot, files = getattr(self, "mascot", None), getattr(self, "_mascot_files", None)
+        if mascot is None or not files:
+            return
+        swapped = []
+
+        def apply(e):                       # моргнуть: прозрачность «ныряет» и стикер меняется на другой
+            mascot.set_opacity(1.0 - 0.75 * math.sin(math.pi * e))
+            if e >= 0.5 and not swapped:
+                swapped.append(1)
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(random.choice(files)[1], 120, 76, True)
+                    mascot.set_from_pixbuf(pb)
+                except Exception as ex:
+                    print("mascot:", ex, file=sys.stderr)
+        self._animate(380, apply, lambda p: p, done=lambda: mascot.set_opacity(1.0))
 
     # --- плавность: карточка выезжает снизу и проявляется (как в macOS), закрытие — быстрее и тише ---
     def _animate(self, ms, apply, ease, done=None):

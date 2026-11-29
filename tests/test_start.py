@@ -34,6 +34,16 @@ assert j["clock"]["style"] == "digital" and j["weather"]["city"] == "Калин�
 ns.WALL_DIR = d
 w = ns.Start("apps")
 w.refresh_results("2+2"); w.refresh_results("fire"); w.refresh_results("")
+import nl_smart as sm
+assert sm.convert_units("5 км в мили")[0] == "3.106856" and sm.convert_units("20 c to f")[:2] == ("68", "°F")
+assert sm.convert_units("1 гб в мб")[0] == "1024" and sm.convert_units("firefox") is None and sm.convert_units("2+2") is None
+assert sm.parse_timer("таймер 10м") == 600 and sm.parse_timer("timer 1ч30м") == 5400 and sm.parse_timer("через 90 секунд") == 90
+assert sm.parse_timer("таймер abc") is None and sm.parse_timer("таймер 99999ч") is None and sm.parse_timer("firefox") is None
+assert sm.emoji_search("uw")[0][1] == "UwU" and len(sm.emoji_search("")) == 8 and sm.is_pet("Мяу") and not sm.is_pet("firefox")
+assert sm.find_files("a") == [] and sm.find_files("*") == [] and sm.timer_cmd(5)[2].startswith("sleep 5;")
+for q in ("5 км в мили", "таймер 10м", "погладить", ":uwu", "/northling", "fire", ">ls", "?кот"):
+    w.refresh_results(q)
+w.pet(); w.say("тест")
 print("Start smoke test OK")
 
 # ── «Установка», «Буфер» ──
