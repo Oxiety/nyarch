@@ -26,6 +26,11 @@ in_hypr() { [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && have hyprctl; }
 need_repo() { [ -d "$src" ] || { warn "Не найдена папка проекта ($src). Запусти: bash install.sh"; exit 1; }; }
 
 ready() { have caelestia && have qs; }
+why_not() { # что именно отсутствует
+  have caelestia || warn "нет команды «caelestia» (пакет caelestia-cli)"
+  have qs        || warn "нет команды «qs» (пакет quickshell или quickshell-git)"
+  pacman -Q 2>/dev/null | grep -E '^(caelestia|quickshell)' | sed 's/^/  стоит: /' >&2
+}
 
 backup_if_different() { # источник назначение
   local s="$1" d="$2"
@@ -89,7 +94,7 @@ case "$cmd" in
   status)
     say "Режим оболочки: $(mode)"
     say "Схема цветов:   $(cat "$schemef" 2>/dev/null || echo midnight)"
-    if ready; then say "caelestia + quickshell: установлены"; else say "caelestia + quickshell: НЕ установлены  →  northling shell install"; fi
+    if ready; then say "caelestia + quickshell: установлены"; else say "caelestia + quickshell: НЕ установлены  →  northling shell install"; why_not; fi
     pgrep -x qs >/dev/null && say "quickshell: запущен" || say "quickshell: не запущен"
     ;;
 
@@ -98,12 +103,19 @@ case "$cmd" in
     [ "$(id -u)" -eq 0 ] && { warn "Не запускай от root: AUR собирается от обычного пользователя."; exit 1; }
     say "Ставлю caelestia-shell и caelestia-cli из AUR (сборка может занять несколько минут)…"
     say "Уже на системе: если делал это из графики и монитор гаснет — запусти из TTY (Ctrl+Alt+F3)."
-    paru -S --needed caelestia-shell caelestia-cli ttf-material-symbols-variable || exit 1
-    ready && say "Готово. Теперь:  northling shell enable" || warn "Пакеты поставились, но caelestia/qs не найдены в PATH."
+    paru -S --needed caelestia-shell caelestia-cli ttf-material-symbols-variable
+    rc=$?
+    if ready; then say "Готово. Теперь:  northling shell enable"
+    else
+      warn "paru завершился с кодом $rc, но нужные команды не появились."
+      why_not
+      warn "Поставь недостающее вручную (paru -S caelestia-cli / quickshell) и пришли мне вывод выше."
+      exit 1
+    fi
     ;;
 
   enable)
-    ready || { warn "caelestia ещё не установлен. Сначала:  northling shell install"; exit 1; }
+    ready || { warn "Не хватает программ для Caelestia:"; why_not; warn "Поставить:  northling shell install"; exit 1; }
     write_config
     echo caelestia > "$modef"
     if in_hypr; then
