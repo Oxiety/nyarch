@@ -103,7 +103,8 @@ case "$cmd" in
     [ "$(id -u)" -eq 0 ] && { warn "Не запускай от root: AUR собирается от обычного пользователя."; exit 1; }
     say "Ставлю caelestia-shell и caelestia-cli из AUR (сборка может занять несколько минут)…"
     say "Уже на системе: если делал это из графики и монитор гаснет — запусти из TTY (Ctrl+Alt+F3)."
-    paru -S --needed caelestia-shell caelestia-cli ttf-material-symbols-variable
+    skip=--skipreview; [ -f "$conf/paru-review" ] && skip=""   # смотреть PKGBUILD: touch ~/.config/northling/paru-review
+    paru -S --needed $skip caelestia-shell caelestia-cli ttf-material-symbols-variable
     rc=$?
     if ready; then say "Готово. Теперь:  northling shell enable"
     else

@@ -72,6 +72,9 @@ pkg_report() {
 }
 
 pkg_noconfirm() { [ "$ASSUME_YES" = 1 ] && echo "--noconfirm"; return 0; }
+# paru по умолчанию спрашивает «Продолжить обзор?» (просмотр PKGBUILD) — мы это пропускаем.
+# Хочешь смотреть сборочные файлы AUR перед установкой:  touch ~/.config/northling/paru-review
+pkg_skipreview() { [ -f "${NL_CONF:-$HOME/.config/northling}/paru-review" ] || echo "--skipreview"; return 0; }
 
 # Полное обновление системы. Arch НЕ поддерживает «частичные» обновления,
 # поэтому ставить пакеты, не обновив базу и систему, нельзя.
@@ -108,7 +111,7 @@ aur_install() { # имя…
   [ "$(id -u)" -eq 0 ] && [ "${NL_ALLOW_ROOT:-0}" != 1 ] && { err "AUR от root запрещён."; return 1; }
   aur_ready || { warn "AUR-пакеты пропущены: $*"; return 1; }
   # shellcheck disable=SC2046
-  run paru -S --needed $(pkg_noconfirm) "$@"
+  run paru -S --needed $(pkg_skipreview) $(pkg_noconfirm) "$@"
 }
 
 pkg_docker_setup() {

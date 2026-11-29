@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-beta.17
+- AUR-пакеты (`northling shell install`, VS Code, `northling update` → `paru -Syu`) ставятся без вопроса «Продолжить обзор?» (`--skipreview`). Вернуть просмотр PKGBUILD: `touch ~/.config/northling/paru-review`.
+- `northling shell install/enable` пишет, какого пакета не хватает.
+
 ## 0.1.0-beta.16
 - Новая опциональная оболочка **Caelestia** (Quickshell) в палитре Northling Midnight: `northling shell install|enable|disable|status|restart|scheme|wall`. Классика (Waybar + SwayNC + виджеты + док) остаётся и включается обратно одной командой.
 - `dotfiles/hypr/hyprland.lua` читает режим из `~/.config/northling/shell-mode`: в режиме caelestia — глобальные шорткаты оболочки (Super+R/A/N/K/U/L), анимации слоёв, автозапуск `caelestia shell -d` вместо Waybar/SwayNC/swaybg/hypridle.
